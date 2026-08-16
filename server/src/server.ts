@@ -90,8 +90,10 @@ export class PixelAgentsServer {
       return candidate;
     }
 
-    // Start our own server
-    const token = crypto.randomUUID();
+    // Start our own server. Reuse the persisted server.json token when present
+    // so Hermes outbound-webhook secrets (synced to that token) survive
+    // restarts; only mint a fresh UUID on first run.
+    const token = this.reusePersistedToken() ?? crypto.randomUUID();
     const store = options?.store;
 
     const { app, port } = await createHttpServer({
@@ -154,6 +156,26 @@ export class PixelAgentsServer {
   /** Returns the absolute path to ~/.pixel-agents/server.json. */
   private getServerJsonPath(): string {
     return path.join(os.homedir(), SERVER_JSON_DIR, SERVER_JSON_NAME);
+  }
+
+  /**
+   * Reuse the auth token persisted in server.json, if any. Every server start
+   * used to mint a fresh token, silently breaking any Hermes outbound-webhook
+   * secret synced to the previous one (all hook POSTs return 401 until configs
+   * are re-synced). The token is localhost-scoped, written 0o600, and stable
+   * across restarts by design — reuse it.
+   */
+  private reusePersistedToken(): string | undefined {
+    try {
+      const filePath = this.getServerJsonPath();
+      if (!fs.existsSync(filePath)) return undefined;
+      const existing = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as unknown;
+      if (!isServerTarget(existing)) return undefined;
+      const t = existing.token;
+      return typeof t === 'string' && t.length > 0 ? t : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** Write server.json atomically (tmp + rename) with mode 0o600. */
