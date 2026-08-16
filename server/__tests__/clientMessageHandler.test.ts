@@ -450,4 +450,52 @@ describe('clientMessageHandler: saveAgentSeats palette sync', () => {
     );
     expect(store.get(1)?.palette).toBe(7);
   });
+
+  // ── keepClosedAgents ────────────────────────────────────────
+
+  describe('keepClosedAgents', () => {
+    // Windows quirk: configPersistence reads os.homedir(), not process.env.HOME,
+    // so these tests hit the real ~/.pixel-agents/config.json. Clean before and
+    // after so the file-level suite order can't leak state between tests.
+    beforeEach(() => {
+      fs.rmSync(path.join(os.homedir(), '.pixel-agents'), { recursive: true, force: true });
+    });
+
+    afterEach(() => {
+      fs.rmSync(path.join(os.homedir(), '.pixel-agents'), { recursive: true, force: true });
+    });
+
+    it('setKeepClosedAgents persists the adapter setting', () => {
+      handleClientMessage({ type: 'setKeepClosedAgents', enabled: true }, (m) => sent.push(m), ctx);
+
+      const cfg = readConfig();
+      expect(cfg.standalone.keepClosedAgents).toBe(true);
+    });
+
+    it('setKeepClosedAgents without an enabled flag keeps the default false', () => {
+      handleClientMessage({ type: 'setKeepClosedAgents' }, (m) => sent.push(m), ctx);
+
+      const cfg = readConfig();
+      expect(cfg.standalone.keepClosedAgents).toBe(false);
+    });
+
+    it('webviewReady sends keepClosedAgents in settingsLoaded', () => {
+      handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx);
+
+      const settings = sent.find((m) => m.type === 'settingsLoaded');
+      expect(settings).toBeDefined();
+      expect(settings?.keepClosedAgents).toBe(false);
+    });
+
+    it('webviewReady existingAgents carries closedAgents for retained agents', () => {
+      store.set(1, createTestAgent({ id: 1, isExternal: true, closed: true }));
+      store.set(2, createTestAgent({ id: 2, isExternal: true }));
+
+      handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx);
+
+      const existing = sent.find((m) => m.type === 'existingAgents');
+      expect(existing).toBeDefined();
+      expect(existing?.closedAgents).toEqual({ 1: true });
+    });
+  });
 });

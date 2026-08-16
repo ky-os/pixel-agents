@@ -50,6 +50,7 @@ const KEY_WATCH_ALL_SESSIONS = 'pixel-agents.watchAllSessions';
 const KEY_HOOKS_ENABLED = 'pixel-agents.hooksEnabled';
 const KEY_HOOKS_INFO_SHOWN = 'pixel-agents.hooksInfoShown';
 const KEY_SHOW_AREAS = 'pixel-agents.showAreas';
+const KEY_KEEP_CLOSED_AGENTS = 'pixel-agents.keepClosedAgents';
 
 /**
  * Handle incoming ClientMessage from a WebSocket client.
@@ -212,6 +213,13 @@ export function handleClientMessage(
       break;
     }
 
+    case 'setKeepClosedAgents': {
+      const enabled = msg.enabled as boolean;
+      adapter?.setSetting(KEY_KEEP_CLOSED_AGENTS, enabled);
+      if (runtime) runtime.keepClosedAgents.current = enabled;
+      break;
+    }
+
     default:
       // focusAgent, exportLayout, importLayout
       // require IDE-specific handling (not yet implemented for standalone)
@@ -271,6 +279,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   const watchAllSessions = adapter?.getSetting(KEY_WATCH_ALL_SESSIONS, false) ?? false;
   const hooksEnabled = adapter?.getSetting(KEY_HOOKS_ENABLED, true) ?? true;
   const showAreas = adapter?.getSetting(KEY_SHOW_AREAS, false) ?? false;
+  const keepClosedAgents = adapter?.getSetting(KEY_KEEP_CLOSED_AGENTS, false) ?? false;
   send({
     type: 'settingsLoaded',
     soundEnabled: adapter?.getSetting(KEY_SOUND_ENABLED, true) ?? true,
@@ -283,6 +292,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     hooksInfoShown: adapter?.getSetting(KEY_HOOKS_INFO_SHOWN, false) ?? false,
     externalAssetDirectories: cfg.externalAssetDirectories,
     showAreas,
+    keepClosedAgents,
   });
 
   // 4b. Folder→Area mappings (must arrive before existingAgents so the
@@ -297,6 +307,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   if (runtime) {
     runtime.watchAllSessions.current = watchAllSessions;
     runtime.hooksEnabled.current = hooksEnabled;
+    runtime.keepClosedAgents.current = keepClosedAgents;
   }
 
   // 5. Restore persisted external agents (standalone only; VS Code handles its own restore)
@@ -306,6 +317,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   const agentIds: number[] = [];
   const folderNames: Record<number, string> = {};
   const externalAgents: Record<number, boolean> = {};
+  const closedAgents: Record<number, boolean> = {};
   const persistedSeats = adapter?.loadSeats() ?? {};
   const agentMeta: Record<number, { palette?: number; hueShift?: number; seatId?: string }> = {};
   for (const [id, agent] of store) {
@@ -315,6 +327,9 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     }
     if (agent.isExternal) {
       externalAgents[id] = true;
+    }
+    if (agent.closed) {
+      closedAgents[id] = true;
     }
     const persisted = persistedSeats[String(id)];
     agentMeta[id] = {
@@ -329,6 +344,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     agentMeta,
     folderNames,
     externalAgents,
+    closedAgents,
   });
 
   // 7. Layout last (see step 3): flushes the webview's buffered existingAgents

@@ -14,6 +14,8 @@ export interface AdapterSettings {
   hooksInfoShown: boolean;
   showAreas: boolean;
   areaMappings: Record<string, string[]>;
+  /** Keep closed (ended) agents seated in the office, dimmed, instead of despawning them. */
+  keepClosedAgents: boolean;
 }
 
 /** All keys in AdapterSettings. Used by adapters to map `pixel-agents.foo` → `foo`. */
@@ -27,6 +29,7 @@ export const ADAPTER_SETTING_KEYS = [
   'hooksInfoShown',
   'showAreas',
   'areaMappings',
+  'keepClosedAgents',
 ] as const;
 
 export type AdapterSettingKey = (typeof ADAPTER_SETTING_KEYS)[number];
@@ -50,6 +53,7 @@ const DEFAULT_ADAPTER_SETTINGS: AdapterSettings = {
   hooksInfoShown: false,
   showAreas: false,
   areaMappings: {},
+  keepClosedAgents: false,
 };
 
 function getConfigFilePath(): string {
@@ -115,6 +119,10 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
     showAreas:
       typeof obj.showAreas === 'boolean' ? obj.showAreas : DEFAULT_ADAPTER_SETTINGS.showAreas,
     areaMappings: parseAreaMappings(obj.areaMappings),
+    keepClosedAgents:
+      typeof obj.keepClosedAgents === 'boolean'
+        ? obj.keepClosedAgents
+        : DEFAULT_ADAPTER_SETTINGS.keepClosedAgents,
   };
 }
 

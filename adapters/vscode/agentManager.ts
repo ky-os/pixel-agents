@@ -294,6 +294,7 @@ export function persistAgents(agents: AgentStateStore, adapter: StateAdapter): v
       teamUsesTmux: agent.teamUsesTmux,
       backgroundAgentToolIds:
         agent.backgroundAgentToolIds.size > 0 ? [...agent.backgroundAgentToolIds] : undefined,
+      closed: agent.closed || undefined,
     });
   }
   adapter.saveAgents(persisted);
@@ -393,6 +394,7 @@ export function restoreAgents(
       teamUsesTmux: p.teamUsesTmux,
       palette: p.palette,
       hueShift: p.hueShift,
+      closed: p.closed,
     };
 
     assignPaletteIfNeeded(agent, store);
@@ -540,12 +542,16 @@ export function sendExistingAgents(
   // Include folderName and isExternal per agent
   const folderNames: Record<number, string> = {};
   const externalAgents: Record<number, boolean> = {};
+  const closedAgents: Record<number, boolean> = {};
   for (const [id, agent] of agents) {
     if (agent.folderName) {
       folderNames[id] = agent.folderName;
     }
     if (agent.isExternal) {
       externalAgents[id] = true;
+    }
+    if (agent.closed) {
+      closedAgents[id] = true;
     }
   }
   console.log(
@@ -558,6 +564,7 @@ export function sendExistingAgents(
     agentMeta,
     folderNames,
     externalAgents,
+    closedAgents,
   });
   // Note: sendCurrentAgentStatuses is called separately AFTER layoutLoaded
   // so that agentStatus/agentToolStart messages arrive after characters are created.

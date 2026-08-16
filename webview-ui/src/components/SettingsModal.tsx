@@ -18,6 +18,9 @@ interface SettingsModalProps {
   /** Whether headless agents (adopted, no terminal to focus) render translucent. */
   ghostHeadlessAgents: boolean;
   onToggleGhostHeadlessAgents: () => void;
+  /** Whether closed (ended) agents stay seated dimmed instead of despawning. */
+  keepClosedAgents: boolean;
+  onToggleKeepClosedAgents: () => void;
   externalAssetDirectories: string[];
   watchAllSessions: boolean;
   onToggleWatchAllSessions: () => void;
@@ -43,6 +46,8 @@ export function SettingsModal({
   onToggleAlwaysShowOverlay,
   ghostHeadlessAgents,
   onToggleGhostHeadlessAgents,
+  keepClosedAgents,
+  onToggleKeepClosedAgents,
   externalAssetDirectories,
   watchAllSessions,
   onToggleWatchAllSessions,
@@ -179,6 +184,11 @@ export function SettingsModal({
         label="Watch All Sessions"
         checked={watchAllSessions}
         onChange={onToggleWatchAllSessions}
+      />
+      <Checkbox
+        label="Keep Closed Agents"
+        checked={keepClosedAgents}
+        onChange={onToggleKeepClosedAgents}
       />
       <Checkbox
         label="Instant Detection (Hooks)"

@@ -26,6 +26,8 @@ export interface PendingAgent {
   seatId?: string;
   folderName?: string;
   isHeadless?: boolean;
+  /** Closed (keepClosedAgents): session ended, character retained dimmed. */
+  isClosed?: boolean;
 }
 
 /** Minimal structural view of OfficeState this reconciler needs. */
@@ -40,6 +42,7 @@ export interface ExistingAgentsOffice {
     folderName?: string,
   ) => void;
   setHeadless: (id: number, headless: boolean) => void;
+  setAgentClosed: (id: number, closed: boolean) => void;
 }
 
 /**
@@ -57,6 +60,7 @@ export function reconcileExistingAgents(
   layoutReady: boolean,
   pending: PendingAgent[],
   headlessAgents: Record<number, boolean> = {},
+  closedAgents: Record<number, boolean> = {},
 ): boolean {
   let addedDirectly = false;
   for (const id of incoming) {
@@ -68,11 +72,13 @@ export function reconcileExistingAgents(
       seatId: m?.seatId,
       folderName: folderNames[id],
       isHeadless: headlessAgents[id] === true,
+      isClosed: closedAgents[id] === true,
     };
     if (layoutReady) {
       if (!os.characters.has(p.id)) {
         os.addAgent(p.id, p.palette, p.hueShift, p.seatId, true, p.folderName);
         if (p.isHeadless) os.setHeadless(p.id, true);
+        if (p.isClosed) os.setAgentClosed(p.id, true);
         addedDirectly = true;
       }
     } else {

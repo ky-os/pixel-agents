@@ -59,6 +59,7 @@ export type ClientMessage =
   | RemoveExternalAssetDirectory
   | SaveAreaMappings
   | SetShowAreas
+  | SetKeepClosedAgents
   | RequestDiagnostics;
 
 export interface ProviderCapabilities {
@@ -92,6 +93,7 @@ export interface ExistingAgents {
   agentMeta: Record<string, AgentSeatMeta>;
   folderNames: Record<string, string>;
   externalAgents: Record<string, boolean>;
+  closedAgents: Record<string, boolean>;
 }
 
 export interface AgentSeatMeta {
@@ -107,7 +109,7 @@ export interface AgentStatus {
   awaitingInput?: boolean;
 }
 
-export type AgentActivityStatus = 'active' | 'waiting';
+export type AgentActivityStatus = 'active' | 'waiting' | 'closed';
 
 export interface AgentToolStart {
   type: 'agentToolStart';
@@ -272,6 +274,7 @@ export interface SettingsLoaded {
   hooksInfoShown: boolean;
   externalAssetDirectories: string[];
   showAreas: boolean;
+  keepClosedAgents: boolean;
 }
 
 export interface ExternalAssetDirectoriesUpdated {
@@ -398,6 +401,11 @@ export interface SaveAreaMappings {
 
 export interface SetShowAreas {
   type: 'setShowAreas';
+  enabled: boolean;
+}
+
+export interface SetKeepClosedAgents {
+  type: 'setKeepClosedAgents';
   enabled: boolean;
 }
 

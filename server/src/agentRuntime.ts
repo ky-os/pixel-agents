@@ -77,6 +77,9 @@ export class AgentRuntime {
   // Configuration refs (mutable, shared with scanners)
   readonly watchAllSessions = { current: false };
   readonly hooksEnabled = { current: true };
+  /** When true, external agents whose session ended stay seated (dimmed) in the
+   *  office instead of despawning. Re-adopted when the same sessionId starts again. */
+  readonly keepClosedAgents = { current: false };
 
   // Dependencies
   readonly dismissalTracker = new DismissalTracker();
@@ -240,6 +243,14 @@ export class AgentRuntime {
         this.dismissalTracker.clearSeededMtime(transcriptPath);
         this.knownJsonlFiles.delete(transcriptPath);
       },
+      onSessionReopen: (agentId) => {
+        const agent = this.store.get(agentId);
+        if (!agent) return;
+        agent.closed = false;
+        console.log(`[Pixel Agents] Re-adopting retained agent ${agentId}`);
+        this.store.broadcast({ type: 'agentStatus', id: agentId, status: 'active' });
+        this.store.persist();
+      },
       onTeammateDetected: (parentAgentId, sessionId, _agentType) => {
         const parentAgent = this.store.get(parentAgentId);
         if (!parentAgent) return;
@@ -265,6 +276,13 @@ export class AgentRuntime {
       onSessionEnd: (agentId) => {
         const agent = this.store.get(agentId);
         if (!agent) return;
+        // keepClosedAgents: retain external agents (dimmed, re-adoptable) instead
+        // of despawning. Must branch BEFORE dismissal/removal so the store entry
+        // and session mapping survive for a later SessionStart re-adoption.
+        if (agent.isExternal && this.keepClosedAgents.current) {
+          this.retainClosedAgent(agentId);
+          return;
+        }
         this.dismissalTracker.clearSeededMtime(agent.jsonlFile);
         this.dismissalTracker.dismiss(agent.jsonlFile);
         // Covers real team leads AND leads of background teammates (which
@@ -334,6 +352,22 @@ export class AgentRuntime {
 
     // Remove from store (fires agentRemoved event) and persist
     this.store.delete(id);
+    this.store.persist();
+  }
+
+  /**
+   * keepClosedAgents retention: keep the agent's character seated (dimmed)
+   * instead of despawning it. The agent stays in the store and stays registered
+   * with the hook event handler so a later SessionStart with the same sessionId
+   * re-adopts it (onSessionReopen). The JSONL poll + file watchers keep running
+   * so a resumed session's new lines are picked up immediately.
+   */
+  retainClosedAgent(agentId: number): void {
+    const agent = this.store.get(agentId);
+    if (!agent) return;
+    console.log(`[Pixel Agents] Retaining closed agent ${agentId} (keepClosedAgents)`);
+    agent.closed = true;
+    this.store.broadcast({ type: 'agentStatus', id: agentId, status: 'closed' });
     this.store.persist();
   }
 
@@ -517,6 +551,7 @@ export class AgentRuntime {
         teamUsesTmux: p.teamUsesTmux,
         palette: p.palette,
         hueShift: p.hueShift,
+        closed: p.closed,
       };
 
       assignPaletteIfNeeded(agent, this.store);

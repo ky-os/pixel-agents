@@ -180,13 +180,17 @@ export function ToolOverlay({
             activityText = activeRow?.status ?? (sub?.label || 'Subtask');
           }
         } else {
-          activityText = getActivityText(
-            id,
-            agentTools,
-            ch.isActive,
-            ch.bubbleType,
-            ch.waitingAwaitingInput ?? false,
-          );
+          // Closed agents (keepClosedAgents): fixed label — the session ended
+          // and the character is retained dimmed.
+          activityText = ch.isClosed
+            ? 'Closed'
+            : getActivityText(
+                id,
+                agentTools,
+                ch.isActive,
+                ch.bubbleType,
+                ch.waitingAwaitingInput ?? false,
+              );
         }
 
         // Determine dot color

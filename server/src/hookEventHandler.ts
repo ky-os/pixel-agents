@@ -48,6 +48,9 @@ interface SessionLifecycleCallbacks {
   onSessionResume?: (transcriptPath: string) => void;
   /** Called when a session ends (exit/logout). */
   onSessionEnd?: (agentId: number, reason: string) => void;
+  /** Called when a retained (keepClosedAgents) agent's session restarts via
+   *  SessionStart — the closed flag is cleared and the character re-seats. */
+  onSessionReopen?: (agentId: number) => void;
   /** Called when an Agent Teams teammate is detected via SubagentStart hook.
    *  Triggers scanning of the session's subagents/ directory for the teammate's JSONL. */
   onTeammateDetected?: (parentAgentId: number, sessionId: string, agentType: string) => void;
@@ -182,6 +185,12 @@ export class HookEventHandler {
         const agent = this.agents.get(existingAgentId);
         if (agent) {
           agent.hookDelivered = true;
+          // keepClosedAgents re-adoption: a retained (closed) agent restarted
+          // its session — clear the closed flag so the character re-seats.
+          if (agent.closed) {
+            agent.closed = false;
+            this.lifecycleCallbacks.onSessionReopen?.(existingAgentId);
+          }
         }
         if (debug)
           console.log(
@@ -194,6 +203,12 @@ export class HookEventHandler {
         if (agent.sessionId === event.session_id) {
           this.registerAgent(agent.sessionId, id);
           agent.hookDelivered = true;
+          // keepClosedAgents re-adoption (agent was retained but unregistered,
+          // e.g. server restart): clear closed so the character re-seats.
+          if (agent.closed) {
+            agent.closed = false;
+            this.lifecycleCallbacks.onSessionReopen?.(id);
+          }
           if (debug)
             console.log(
               `[Pixel Agents] Hook: Agent ${id} - SessionStart(source=${source}) auto-discovered`,

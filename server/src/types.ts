@@ -85,6 +85,9 @@ export interface AgentState {
   palette?: number;
   /** Hue shift in degrees (0-360). Rotates the base palette colors. */
   hueShift?: number;
+  /** True when the session ended but keepClosedAgents retains the character.
+   *  Renders dimmed in the office; cleared on sessionStart re-adoption. */
+  closed?: boolean;
 }
 
 export interface PersistedAgent {
@@ -114,4 +117,6 @@ export interface PersistedAgent {
   palette?: number;
   /** Hue shift in degrees (0-360). Persisted alongside palette. */
   hueShift?: number;
+  /** True when the session ended but keepClosedAgents retained the character. */
+  closed?: boolean;
 }

@@ -1015,6 +1015,21 @@ export class OfficeState {
     ch.isHeadless = headless;
   }
 
+  /** Mark an agent as closed (keepClosedAgents): session ended, character is
+   *  retained dimmed and not focusable. Cleared on re-adoption via sessionStart. */
+  setAgentClosed(id: number, closed: boolean): void {
+    const ch = this.characters.get(id);
+    if (!ch) return;
+    ch.isClosed = closed;
+    if (closed) {
+      ch.isActive = false;
+      ch.bubbleType = null;
+      // Don't keep camera/selection glued to a closed character.
+      if (this.selectedAgentId === id) this.selectedAgentId = null;
+      if (this.cameraFollowId === id) this.cameraFollowId = null;
+    }
+  }
+
   setAgentContext(id: number, contextTokens: number, maxContextTokens: number): void {
     const ch = this.characters.get(id);
     if (!ch) return;

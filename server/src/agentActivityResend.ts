@@ -66,7 +66,17 @@ export function resendAgentActivity(
       });
     }
 
-    // 4. Waiting status
+    // 4. Closed status (keepClosedAgents retention) — before waiting so a
+    //    reconnecting client renders the character dimmed immediately.
+    if (agent.closed) {
+      send({
+        type: 'agentStatus',
+        id,
+        status: 'closed',
+      });
+    }
+
+    // 5. Waiting status
     if (agent.isWaiting) {
       send({
         type: 'agentStatus',
@@ -75,7 +85,7 @@ export function resendAgentActivity(
       });
     }
 
-    // 5. Context usage
+    // 6. Context usage
     if (agent.contextTokens > 0) {
       send({
         type: 'agentContextUsage',
