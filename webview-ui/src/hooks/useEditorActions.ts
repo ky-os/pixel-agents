@@ -75,6 +75,16 @@ interface EditorActions {
   handleReset: () => void;
   handleSave: () => void;
   handleZoomChange: (zoom: number) => void;
+  /** Auto-fit-to-container is active (until the user zooms manually). */
+  fitMode: boolean;
+  /** Bumped to request a re-fit (Fit button, layout cols/rows arriving). */
+  fitTick: number;
+  /** Apply a fit zoom computed by the canvas (only honored while fitMode). */
+  handleFitRequest: (fitZoom: number) => void;
+  /** Re-enable auto-fit and re-fit immediately (Fit button). */
+  handleFitClick: () => void;
+  /** Request a re-fit without changing fit mode (layout-loaded signal). */
+  requestRefit: () => void;
   handleEditorTileAction: (col: number, row: number) => void;
   handleEditorEraseAction: (col: number, row: number) => void;
   handleEditorSelectionChange: () => void;
@@ -106,6 +116,11 @@ export function useEditorActions(
   const [editorTick, setEditorTick] = useState(0);
   const [isDirty, setIsDirty] = useState(false);
   const [zoom, setZoom] = useState(defaultZoom);
+  // Auto-fit-to-container stays active until the user takes manual control
+  // (zoom buttons or Ctrl+wheel). After that, respect manual zoom.
+  const [fitMode, setFitMode] = useState(true);
+  // Bumped to request a re-fit from the canvas (Fit button, layout arrival).
+  const [fitTick, setFitTick] = useState(0);
   const [carpetVariant, setCarpetVariantState] = useState<number>(editorState.carpetVariant);
   const [carpetColor, setCarpetColorState] = useState<ColorValue>(editorState.carpetColor);
   const [carpetAccentColor, setCarpetAccentColorState] = useState<ColorValue>(
@@ -539,7 +554,29 @@ export function useEditorActions(
   }, []);
 
   const handleZoomChange = useCallback((newZoom: number) => {
+    // Manual control (zoom buttons / Ctrl+wheel) disables auto-fit forever
+    // after — the canvas must never fight a user-chosen zoom.
+    setFitMode(false);
     setZoom(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, newZoom)));
+  }, []);
+
+  // Apply a zoom computed by the canvas to fit the whole map into the container.
+  // Only honored while fitMode is active; resets pan so the map is centered.
+  const handleFitRequest = useCallback((fitZoom: number) => {
+    setZoom(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, fitZoom)));
+    panRef.current = { x: 0, y: 0 };
+  }, []);
+
+  // Fit button: re-enable auto-fit and request an immediate re-fit.
+  const handleFitClick = useCallback(() => {
+    setFitMode(true);
+    setFitTick((t) => t + 1);
+  }, []);
+
+  // External signal (layout cols/rows arrived) — request a re-fit without
+  // changing fit mode; the canvas only honors it while fitMode is active.
+  const requestRefit = useCallback(() => {
+    setFitTick((t) => t + 1);
   }, []);
 
   const handleDragMove = useCallback(
@@ -936,6 +973,11 @@ export function useEditorActions(
     handleReset,
     handleSave,
     handleZoomChange,
+    fitMode,
+    fitTick,
+    handleFitRequest,
+    handleFitClick,
+    requestRefit,
     handleEditorTileAction,
     handleEditorEraseAction,
     handleEditorSelectionChange,

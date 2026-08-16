@@ -22,7 +22,9 @@ import type {
   SelectionRenderState,
 } from '../engine/renderer.js';
 import { renderFrame } from '../engine/renderer.js';
+import { computeFitZoom } from '../fitZoom.js';
 import { getCatalogEntry, isRotatable } from '../layout/furnitureCatalog.js';
+import { defaultZoom } from '../toolUtils.js';
 import { EditTool, TILE_SIZE } from '../types.js';
 import { computeNormalModeCursor } from './officeCanvasCursor.js';
 
@@ -40,6 +42,12 @@ interface OfficeCanvasProps {
   editorTick: number;
   zoom: number;
   onZoomChange: (zoom: number) => void;
+  /** Auto-fit-to-container is active (until the user zooms manually). */
+  fitMode: boolean;
+  /** Bumped to request a re-fit (Fit button, layout cols/rows arriving). */
+  fitTick: number;
+  /** Report a fit zoom so the owner can apply it (only called while fitMode). */
+  onFitRequest: (fitZoom: number) => void;
   panRef: React.MutableRefObject<{ x: number; y: number }>;
   /** Whether the area overlay + labels should render (settings toggle OR active edit). */
   showAreas: boolean;
@@ -61,6 +69,9 @@ export function OfficeCanvas({
   editorTick: _editorTick,
   zoom,
   onZoomChange,
+  fitMode,
+  fitTick,
+  onFitRequest,
   panRef,
   showAreas,
   activeAreaLabel,
@@ -113,13 +124,34 @@ export function OfficeCanvas({
     // No ctx.scale(dpr) — we render directly in device pixels
   }, []);
 
+  // Current fit mode, mirrored in a ref so the ResizeObserver callback (created
+  // once per mount effect run) always reads the live value.
+  const fitModeRef = useRef(fitMode);
+  fitModeRef.current = fitMode;
+
+  // Compute the zoom that fits the whole map into the canvas (device px) and
+  // report it to the owner. Only called while fitMode is active.
+  const requestFit = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const layout = officeState.getLayout();
+    const mapW = layout.cols * TILE_SIZE;
+    const mapH = layout.rows * TILE_SIZE;
+    onFitRequest(computeFitZoom(canvas.width, canvas.height, mapW, mapH, defaultZoom()));
+  }, [officeState, onFitRequest]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     resizeCanvas();
 
-    const observer = new ResizeObserver(() => resizeCanvas());
+    const observer = new ResizeObserver(() => {
+      resizeCanvas();
+      // Auto-fit on container resize while fit mode is active (uses the live
+      // ref so the observer closure never reads a stale fitMode).
+      if (fitModeRef.current) requestFit();
+    });
     if (containerRef.current) {
       observer.observe(containerRef.current);
     }
@@ -312,7 +344,16 @@ export function OfficeCanvas({
     panRef,
     showAreas,
     activeAreaLabel,
+    requestFit,
   ]);
+
+  // Re-fit when asked (Fit button, layout cols/rows arriving) while fit mode is
+  // active. Runs on mount too (fitTick initial value) — covers the async layout
+  // load case where the ResizeObserver fired before real cols/rows arrived.
+  useEffect(() => {
+    if (!fitModeRef.current) return;
+    requestFit();
+  }, [fitTick, requestFit]);
 
   // Convert CSS mouse coords to world (sprite pixel) coords
   const screenToWorld = useCallback(

@@ -64,6 +64,16 @@ function App() {
     [editor.isEditMode, editor.isDirty],
   );
 
+  // Layout cols/rows arrived — recompute the fit so the map fills the container
+  // at the real dimensions (no-op once the user zoomed manually).
+  const handleLayoutLoaded = useCallback(
+    (layout: OfficeLayout) => {
+      editor.setLastSavedLayout(layout);
+      editor.requestRefit();
+    },
+    [editor],
+  );
+
   const {
     agents,
     selectedAgent,
@@ -91,7 +101,7 @@ function App() {
     setAreaMappings,
     showAreas,
     setShowAreas,
-  } = useExtensionMessages(getOfficeState, editor.setLastSavedLayout, isEditDirty);
+  } = useExtensionMessages(getOfficeState, handleLayoutLoaded, isEditDirty);
 
   // Show migration notice once layout reset is detected
   const [migrationNoticeDismissed, setMigrationNoticeDismissed] = useState(false);
@@ -271,6 +281,7 @@ function App() {
           const migrated = migrateLayoutColors(imported as unknown as OfficeLayout);
           getOfficeState().rebuildFromLayout(migrated);
           editor.setLastSavedLayout(migrated);
+          editor.requestRefit();
           transport.send({
             type: 'saveLayout',
             layout: migrated as unknown as Record<string, unknown>,
@@ -327,6 +338,9 @@ function App() {
         editorTick={editor.editorTick}
         zoom={editor.zoom}
         onZoomChange={editor.handleZoomChange}
+        fitMode={editor.fitMode}
+        fitTick={editor.fitTick}
+        onFitRequest={editor.handleFitRequest}
         panRef={editor.panRef}
         showAreas={effectiveShowAreas}
         activeAreaLabel={activeAreaLabel}
@@ -334,7 +348,11 @@ function App() {
 
       {!isDebugMode ? (
         <>
-          <ZoomControls zoom={editor.zoom} onZoomChange={editor.handleZoomChange} />
+          <ZoomControls
+            zoom={editor.zoom}
+            onZoomChange={editor.handleZoomChange}
+            onFit={editor.handleFitClick}
+          />
 
           {/* Vignette overlay */}
           <div

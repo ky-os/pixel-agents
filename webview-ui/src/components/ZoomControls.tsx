@@ -12,9 +12,11 @@ import { Button } from './ui/Button.js';
 interface ZoomControlsProps {
   zoom: number;
   onZoomChange: (zoom: number) => void;
+  /** Re-enable auto-fit and fit the whole map into the container. */
+  onFit?: () => void;
 }
 
-export function ZoomControls({ zoom, onZoomChange }: ZoomControlsProps) {
+export function ZoomControls({ zoom, onZoomChange, onFit }: ZoomControlsProps) {
   const [showLevel, setShowLevel] = useState(false);
   const [fadeOut, setFadeOut] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -117,6 +119,24 @@ export function ZoomControls({ zoom, onZoomChange }: ZoomControlsProps) {
             />
           </svg>
         </Button>
+        {onFit && (
+          <Button
+            size="icon_lg"
+            onClick={onFit}
+            className="border-border! shadow-pixel"
+            title="Fit to window"
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              {/* Expand-to-fit icon: four corner brackets */}
+              <path
+                d="M3 7V3h4M15 7V3h-4M3 11v4h4M15 11v4h-4"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </Button>
+        )}
       </div>
     </>
   );
