@@ -91,6 +91,10 @@ interface ExtensionMessageState {
   hooksEnabled: boolean;
   setHooksEnabled: (v: boolean) => void;
   hooksInfoShown: boolean;
+  /** When true, agents whose session ended stay seated (dimmed) in the office
+   *  instead of despawning. Re-adopted when the same session restarts. */
+  keepClosedAgents: boolean;
+  setKeepClosedAgents: (v: boolean) => void;
   // Areas
   areaMappings: Record<string, string[]>;
   setAreaMappings: (m: Record<string, string[]>) => void;
@@ -135,6 +139,7 @@ export function useExtensionMessages(
   const [ghostHeadlessAgents, setGhostHeadlessAgentsState] = useState(false);
   const [hooksEnabled, setHooksEnabled] = useState(true);
   const [hooksInfoShown, setHooksInfoShown] = useState(true);
+  const [keepClosedAgents, setKeepClosedAgents] = useState(false);
   const [areaMappings, setAreaMappings] = useState<Record<string, string[]>>({});
   const [showAreas, setShowAreas] = useState(false);
 
@@ -218,6 +223,7 @@ export function useExtensionMessages(
         for (const p of pendingAgents) {
           os.addAgent(p.id, p.palette, p.hueShift, p.seatId, true, p.folderName);
           if (p.isHeadless) os.setHeadless(p.id, true);
+          if (p.isClosed) os.setAgentClosed(p.id, true);
         }
         pendingAgents = [];
         layoutReadyRef.current = true;
@@ -306,6 +312,7 @@ export function useExtensionMessages(
         const meta = (msg.agentMeta || {}) as Record<number, ExistingAgentMeta>;
         const folderNames = (msg.folderNames || {}) as Record<number, string>;
         const externalAgents = (msg.externalAgents || {}) as Record<number, boolean>;
+        const closedAgents = (msg.closedAgents || {}) as Record<number, boolean>;
         const headlessAgents: Record<number, boolean> = {};
         for (const id of incoming) {
           noteFolderName(folderNames[id]);
@@ -324,6 +331,7 @@ export function useExtensionMessages(
             layoutReadyRef.current,
             pendingAgents,
             headlessAgents,
+            closedAgents,
           )
         ) {
           saveAgentSeats(os);
@@ -468,6 +476,14 @@ export function useExtensionMessages(
           return { ...prev, [id]: status };
         });
         os.setAgentActive(id, status === 'active');
+        if (status === 'closed') {
+          // keepClosedAgents: session ended — character stays seated dimmed,
+          // not focusable. Never treat a closed agent as waiting/active.
+          os.setAgentClosed(id, true);
+        } else if (status === 'active') {
+          // Re-adoption: a retained (closed) agent restarted its session.
+          os.setAgentClosed(id, false);
+        }
         if (status === 'waiting') {
           os.showWaitingBubble(id, msg.awaitingInput === true);
           playDoneSound();
@@ -646,6 +662,9 @@ export function useExtensionMessages(
         if (typeof msg.hooksInfoShown === 'boolean') {
           setHooksInfoShown(msg.hooksInfoShown as boolean);
         }
+        if (typeof msg.keepClosedAgents === 'boolean') {
+          setKeepClosedAgents(msg.keepClosedAgents as boolean);
+        }
         if (typeof msg.showAreas === 'boolean') {
           setShowAreas(msg.showAreas as boolean);
         }
@@ -732,6 +751,8 @@ export function useExtensionMessages(
     hooksEnabled,
     setHooksEnabled,
     hooksInfoShown,
+    keepClosedAgents,
+    setKeepClosedAgents,
     areaMappings,
     setAreaMappings,
     showAreas,

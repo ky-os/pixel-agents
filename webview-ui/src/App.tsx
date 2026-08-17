@@ -87,6 +87,8 @@ function App() {
     hooksEnabled,
     setHooksEnabled,
     hooksInfoShown,
+    keepClosedAgents,
+    setKeepClosedAgents,
     areaMappings,
     setAreaMappings,
     showAreas,
@@ -136,6 +138,14 @@ function App() {
     setGhostHeadlessAgents(next);
     transport.send({ type: 'setGhostHeadlessAgents', enabled: next });
   }, [ghostHeadlessAgents, setGhostHeadlessAgents]);
+
+  // Toggle keepClosedAgents — closed sessions stay seated dimmed instead of
+  // despawning. The server owns the persisted setting + runtime flag.
+  const handleToggleKeepClosedAgents = useCallback(() => {
+    const next = !keepClosedAgents;
+    setKeepClosedAgents(next);
+    transport.send({ type: 'setKeepClosedAgents', enabled: next });
+  }, [keepClosedAgents, setKeepClosedAgents]);
 
   const handleSelectAgent = useCallback((id: number) => {
     transport.send({ type: 'focusAgent', id });
@@ -217,6 +227,10 @@ function App() {
     const os = getOfficeState();
     const meta = os.subagentMeta.get(agentId);
     const focusId = meta ? meta.parentAgentId : agentId;
+    // Closed agents (keepClosedAgents) have no live session/terminal — never
+    // focus them. Selection still happens locally so the X (dismiss) shows.
+    const ch = os.characters.get(focusId);
+    if (ch?.isClosed) return;
     transport.send({ type: 'focusAgent', id: focusId });
   }, []);
 
@@ -521,6 +535,8 @@ function App() {
         onToggleAlwaysShowOverlay={handleToggleAlwaysShowOverlay}
         ghostHeadlessAgents={ghostHeadlessAgents}
         onToggleGhostHeadlessAgents={handleToggleGhostHeadlessAgents}
+        keepClosedAgents={keepClosedAgents}
+        onToggleKeepClosedAgents={handleToggleKeepClosedAgents}
         externalAssetDirectories={externalAssetDirectories}
         watchAllSessions={watchAllSessions}
         onToggleWatchAllSessions={() => {

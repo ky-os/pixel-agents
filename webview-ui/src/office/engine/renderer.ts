@@ -403,8 +403,11 @@ export function renderScene(
     const charZY = ch.y + TILE_SIZE / 2 + CHARACTER_Z_SORT_OFFSET;
 
     // Headless agents (adopted, no terminal to focus) render translucent while
-    // the "Display headless as ghosts" setting is on.
-    const alpha = ch.isHeadless && ghostHeadlessAgents ? HEADLESS_CHARACTER_ALPHA : 1;
+    // the "Display headless as ghosts" setting is on. Closed agents
+    // (keepClosedAgents) are always translucent — same ghost/translucent path,
+    // the dimmed look signals "session over, character retained".
+    const alpha =
+      ch.isClosed || (ch.isHeadless && ghostHeadlessAgents) ? HEADLESS_CHARACTER_ALPHA : 1;
 
     // Matrix spawn/despawn effect — skip outline, use per-pixel rendering
     if (ch.matrixEffect) {

@@ -22,11 +22,22 @@ import { HERMES_HOOK_EVENTS, HERMES_HOOK_TARGET_NAME, HERMES_PROVIDER_ID } from 
  * Claude settings.json installer.
  */
 
-/** Hermes config location: $HERMES_CONFIG, else ~/.hermes/config.yaml. */
+/** Hermes config location: $HERMES_CONFIG, else $HERMES_HOME/config.yaml,
+ *  else %LOCALAPPDATA%\hermes\config.yaml on Windows (the desktop/gateway
+ *  install home), else ~/.hermes/config.yaml. */
 export function getHermesConfigPath(): string {
   const fromEnv = process.env.HERMES_CONFIG;
   if (typeof fromEnv === 'string' && fromEnv.trim()) {
     return fromEnv.trim();
+  }
+  const fromHome = process.env.HERMES_HOME;
+  if (typeof fromHome === 'string' && fromHome.trim()) {
+    return path.join(fromHome.trim(), 'config.yaml');
+  }
+  // Hermes on Windows keeps its home under %LOCALAPPDATA%\hermes — writing to
+  // ~/.hermes/config.yaml here silently no-ops against the real config.
+  if (process.platform === 'win32' && process.env.LOCALAPPDATA) {
+    return path.join(process.env.LOCALAPPDATA, 'hermes', 'config.yaml');
   }
   return path.join(os.homedir(), '.hermes', 'config.yaml');
 }

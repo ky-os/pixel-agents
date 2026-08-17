@@ -227,6 +227,9 @@ export interface Character {
    *  focus. Rendered translucent. Teammates and sub-agents are never headless —
    *  clicking them reaches their lead's / parent's terminal. */
   isHeadless?: boolean;
+  /** Closed agent (keepClosedAgents): session ended, character retained dimmed.
+   *  Not focusable; cleared on re-adoption via sessionStart. */
+  isClosed?: boolean;
 
   // -- Agent Teams --
   /** Team name this agent belongs to */

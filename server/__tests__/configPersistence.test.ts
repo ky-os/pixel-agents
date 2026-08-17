@@ -139,4 +139,59 @@ describe('configPersistence: areas', () => {
       expect(reloaded.standalone.areaMappings).toEqual({});
     });
   });
+
+  // ── keepClosedAgents ────────────────────────────────────────
+  // NOTE (Windows): configPersistence reads os.homedir(), NOT process.env.HOME,
+  // so these tests operate on the real ~/.pixel-agents/config.json. Each test
+  // cleans up after itself so the next one starts from a blank slate.
+
+  describe('keepClosedAgents', () => {
+    function realConfigPath(): string {
+      return path.join(os.homedir(), '.pixel-agents', 'config.json');
+    }
+
+    // Both beforeEach and afterEach: other describe blocks in this file (and in
+    // clientMessageHandler.test.ts) write the REAL config via os.homedir(), so
+    // a blank slate before AND after keeps these tests order-independent.
+    beforeEach(() => {
+      fs.rmSync(path.join(os.homedir(), '.pixel-agents'), { recursive: true, force: true });
+    });
+
+    afterEach(() => {
+      fs.rmSync(path.join(os.homedir(), '.pixel-agents'), { recursive: true, force: true });
+    });
+
+    it('defaults to false in both namespaces when no config file exists', () => {
+      const cfg = readConfig();
+      expect(cfg.vscode.keepClosedAgents).toBe(false);
+      expect(cfg.standalone.keepClosedAgents).toBe(false);
+    });
+
+    it('round-trips keepClosedAgents per-namespace independently', () => {
+      const cfg = readConfig();
+      cfg.vscode.keepClosedAgents = true;
+      cfg.standalone.keepClosedAgents = false;
+      writeConfig(cfg);
+
+      const reloaded = readConfig();
+      expect(reloaded.vscode.keepClosedAgents).toBe(true);
+      expect(reloaded.standalone.keepClosedAgents).toBe(false);
+    });
+
+    it('coerces a non-boolean keepClosedAgents into the default (false)', () => {
+      fs.mkdirSync(path.dirname(realConfigPath()), { recursive: true });
+      fs.writeFileSync(
+        realConfigPath(),
+        JSON.stringify({
+          vscode: { keepClosedAgents: 'yes please' },
+          standalone: { keepClosedAgents: 1 },
+        }),
+        'utf-8',
+      );
+
+      const cfg = readConfig();
+      expect(cfg.vscode.keepClosedAgents).toBe(false);
+      expect(cfg.standalone.keepClosedAgents).toBe(false);
+    });
+  });
 });

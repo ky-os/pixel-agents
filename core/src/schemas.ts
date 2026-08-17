@@ -34,6 +34,8 @@ export interface PersistedAgent {
   palette?: number;
   /** Hue shift in degrees (0-360). Persisted alongside palette. */
   hueShift?: number;
+  /** True when the session ended but keepClosedAgents retained the character. */
+  closed?: boolean;
 }
 
 /** Agent seat assignment with visual identity

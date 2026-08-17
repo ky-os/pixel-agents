@@ -140,6 +140,7 @@ components:
         - $ref: '#/components/schemas/RemoveExternalAssetDirectory'
         - $ref: '#/components/schemas/SaveAreaMappings'
         - $ref: '#/components/schemas/SetShowAreas'
+        - $ref: '#/components/schemas/SetKeepClosedAgents'
         - $ref: '#/components/schemas/RequestDiagnostics'
       discriminator: type
 
@@ -216,7 +217,7 @@ components:
         changes that the client missed. Includes seat/palette assignments.
       type: object
       additionalProperties: false
-      required: [type, agents, agentMeta, folderNames, externalAgents]
+      required: [type, agents, agentMeta, folderNames, externalAgents, closedAgents]
       properties:
         type:
           const: existingAgents
@@ -237,6 +238,11 @@ components:
         externalAgents:
           type: object
           description: Map of agent ID (string) to external flag.
+          additionalProperties:
+            type: boolean
+        closedAgents:
+          type: object
+          description: Map of agent ID (string) to closed flag (keepClosedAgents retention).
           additionalProperties:
             type: boolean
 
@@ -262,7 +268,7 @@ components:
     AgentActivityStatus:
       description: Activity state of an agent.
       type: string
-      enum: [active, waiting]
+      enum: [active, waiting, closed]
 
     AgentToolStart:
       description: Agent began executing a tool.
@@ -641,6 +647,7 @@ components:
         - hooksInfoShown
         - externalAssetDirectories
         - showAreas
+        - keepClosedAgents
       properties:
         type:
           const: settingsLoaded
@@ -666,6 +673,12 @@ components:
             type: string
         showAreas:
           type: boolean
+        keepClosedAgents:
+          type: boolean
+          description: >-
+            When true, agents whose session ended stay seated (dimmed) in the
+            office instead of despawning. Re-adopted when the same session
+            restarts via SessionStart.
 
     AreaMappingsLoaded:
       description: |
@@ -945,6 +958,19 @@ components:
       properties:
         type:
           const: setShowAreas
+        enabled:
+          type: boolean
+
+    SetKeepClosedAgents:
+      description: >-
+        Toggle keepClosedAgents: when enabled, agents whose session ended stay
+        seated (dimmed) in the office instead of despawning.
+      type: object
+      additionalProperties: false
+      required: [type, enabled]
+      properties:
+        type:
+          const: setKeepClosedAgents
         enabled:
           type: boolean
 
